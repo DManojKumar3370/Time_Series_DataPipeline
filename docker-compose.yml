@@ -1,0 +1,51 @@
+services:
+  hot-db:
+    image: timescale/timescaledb:latest-pg14
+    container_name: ev_timescaledb
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-ev_charging}
+    ports:
+      - "5433:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - ev_network
+
+  data-tools:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ev_data_tools
+    depends_on:
+      hot-db:
+        condition: service_healthy
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-ev_charging}
+      POSTGRES_HOST: hot-db
+      POSTGRES_PORT: 5432
+    volumes:
+      - .:/app
+      - data_volume:/app/data
+    working_dir: /app
+    command: /bin/bash
+    stdin_open: true
+    tty: true
+    networks:
+      - ev_network
+
+volumes:
+  postgres_data:
+  data_volume:
+
+networks:
+  ev_network:
+    driver: bridge
